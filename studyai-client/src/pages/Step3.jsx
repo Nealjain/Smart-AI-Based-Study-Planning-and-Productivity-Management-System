@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import StepsIndicator from '../components/StepsIndicator';
-import { updateSchedule, generateSessions } from '../api';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIMES = ['Morning', 'Afternoon', 'Evening', 'Night'];
@@ -23,22 +22,11 @@ export default function Step3() {
   const toggleDay = (d) =>
     setStudyDays(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d]);
 
-  const handleGenerate = async () => {
-    if (studyDays.length === 0) {
-      setError('Select at least one study day');
-      return;
-    }
-    setError('');
+  const handleGenerate = () => {
+    if (studyDays.length === 0) { setError('Select at least one study day'); return; }
     setLoading(true);
-    try {
-      await updateSchedule({ studyTime, studyDays, sessionLen, breakLen, learningStyle });
-      await generateSessions({ studyDays });
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Failed to generate plan');
-    } finally {
-      setLoading(false);
-    }
+    localStorage.setItem('step3', JSON.stringify({ studyTime, studyDays, sessionLen, breakLen, learningStyle }));
+    setTimeout(() => navigate('/dashboard'), 1000);
   };
 
   return (
@@ -50,21 +38,13 @@ export default function Step3() {
           <div className="step-tag">Step 3 of 3</div>
           <h2>Schedule Preferences</h2>
           <p className="card-sub">Set when and how you prefer to study.</p>
-
           {error && <div className="alert alert-error">{error}</div>}
 
           <div className="form-group">
             <label>Preferred Study Time</label>
             <div className="toggle-group">
               {TIMES.map(t => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`toggle-btn ${studyTime === t ? 'active' : ''}`}
-                  onClick={() => setStudyTime(t)}
-                >
-                  {t}
-                </button>
+                <button key={t} type="button" className={`toggle-btn ${studyTime === t ? 'active' : ''}`} onClick={() => setStudyTime(t)}>{t}</button>
               ))}
             </div>
           </div>
@@ -73,14 +53,7 @@ export default function Step3() {
             <label>Study Days</label>
             <div className="toggle-group">
               {DAYS.map(d => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`toggle-btn ${studyDays.includes(d) ? 'active' : ''}`}
-                  onClick={() => toggleDay(d)}
-                >
-                  {d}
-                </button>
+                <button key={d} type="button" className={`toggle-btn ${studyDays.includes(d) ? 'active' : ''}`} onClick={() => toggleDay(d)}>{d}</button>
               ))}
             </div>
           </div>
@@ -107,10 +80,20 @@ export default function Step3() {
             </select>
           </div>
 
+          <div style={{ background: '#f4f6fb', border: '1px solid #e2e6f0', borderRadius: 8, padding: '14px 16px', marginBottom: 20, fontSize: '0.85rem', color: '#444' }}>
+            <strong style={{ color: '#4f46e5' }}>AI will generate your schedule based on:</strong>
+            <ul style={{ paddingLeft: 18, marginTop: 8, lineHeight: 2 }}>
+              <li>Study days: <strong>{studyDays.join(', ') || 'None selected'}</strong></li>
+              <li>Preferred time: <strong>{studyTime}</strong></li>
+              <li>Session length: <strong>{sessionLen}</strong></li>
+              <li>Subject priorities from Step 2</li>
+            </ul>
+          </div>
+
           <div className="form-actions">
             <Link to="/step2" className="btn btn-secondary">Back</Link>
             <button type="button" className="btn btn-primary" onClick={handleGenerate} disabled={loading}>
-              {loading ? 'Generating...' : 'Generate My Plan'}
+              {loading ? 'Generating your plan...' : 'Generate My Plan'}
             </button>
           </div>
         </div>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import StepsIndicator from '../components/StepsIndicator';
-import { addSubject } from '../api';
 
 const PRIORITIES = ['High', 'Medium', 'Low'];
 const DIFFICULTIES = ['Easy', 'Moderate', 'Hard', 'Very Hard'];
@@ -29,23 +28,11 @@ export default function Step2() {
 
   const removeSubject = (name) => setSubjects(prev => prev.filter(s => s.name !== name));
 
-  const handleContinue = async () => {
-    if (subjects.length === 0) {
-      setError('Add at least one subject');
-      return;
-    }
-    setError('');
+  const handleContinue = () => {
+    if (subjects.length === 0) { setError('Add at least one subject'); return; }
     setLoading(true);
-    try {
-      for (const subject of subjects) {
-        await addSubject(subject);
-      }
-      navigate('/step3');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Failed to save subjects');
-    } finally {
-      setLoading(false);
-    }
+    localStorage.setItem('step2', JSON.stringify(subjects));
+    setTimeout(() => navigate('/step3'), 600);
   };
 
   return (
@@ -57,18 +44,12 @@ export default function Step2() {
           <div className="step-tag">Step 2 of 3</div>
           <h2>Your Subjects</h2>
           <p className="card-sub">Add the subjects you need to study and configure each one.</p>
-
           {error && <div className="alert alert-error">{error}</div>}
 
           <div className="form-group">
             <label>Add Subject</label>
             <div className="tag-input-row">
-              <input
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                placeholder="e.g. Mathematics"
-              />
+              <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addTag())} placeholder="e.g. Mathematics" />
               <button type="button" onClick={addTag}>+</button>
             </div>
           </div>
@@ -88,26 +69,15 @@ export default function Step2() {
           )}
 
           <div style={{ borderTop: '1px solid #e2e6f0', paddingTop: 18, marginTop: 4 }}>
-            <p style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: 14 }}>
-              Default settings for new subjects:
-            </p>
-
+            <p style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: 14 }}>Default settings for new subjects:</p>
             <div className="form-group">
               <label>Priority</label>
               <div className="toggle-group">
                 {PRIORITIES.map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`toggle-btn ${priority === p ? 'active' : ''}`}
-                    onClick={() => setPriority(p)}
-                  >
-                    {p}
-                  </button>
+                  <button key={p} type="button" className={`toggle-btn ${priority === p ? 'active' : ''}`} onClick={() => setPriority(p)}>{p}</button>
                 ))}
               </div>
             </div>
-
             <div className="form-row">
               <div className="form-group">
                 <label>Weekly Hours</label>
@@ -122,14 +92,9 @@ export default function Step2() {
                 </select>
               </div>
             </div>
-
             <div className="form-group">
               <label>Key Topics (comma separated)</label>
-              <textarea
-                value={topics}
-                onChange={e => setTopics(e.target.value)}
-                placeholder="e.g. Algebra, Calculus, Trigonometry"
-              />
+              <textarea value={topics} onChange={e => setTopics(e.target.value)} placeholder="e.g. Algebra, Calculus, Trigonometry" />
             </div>
           </div>
 

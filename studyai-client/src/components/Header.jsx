@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 export default function Header() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const userId = localStorage.getItem('userId');
+  const token = localStorage.getItem('token');
 
   const handleLogout = () => {
     localStorage.clear();
@@ -16,11 +16,11 @@ export default function Header() {
         <Link to="/" className="logo">StudyAI</Link>
         <nav className="nav">
           <Link to="/" className={pathname === '/' ? 'active' : ''}>Home</Link>
-          {userId ? (
+          {token ? (
             <>
-              <Link to="/step1" className={pathname.startsWith('/step') ? 'active' : ''}>Setup</Link>
-              <Link to={`/dashboard`} className={pathname === '/dashboard' ? 'active' : ''}>Dashboard</Link>
+              <Link to="/dashboard" className={pathname === '/dashboard' ? 'active' : ''}>Dashboard</Link>
               <Link to="/schedule" className={pathname === '/schedule' ? 'active' : ''}>Schedule</Link>
+              <Link to="/analysis" className={pathname === '/analysis' ? 'active' : ''}>AI Analysis</Link>
               <button className="btn btn-sm btn-secondary" onClick={handleLogout}>Logout</button>
             </>
           ) : (

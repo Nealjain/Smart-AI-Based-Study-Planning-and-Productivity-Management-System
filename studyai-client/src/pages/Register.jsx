@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { register } from '../api';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -17,23 +16,17 @@ export default function Register() {
       setError('Passwords do not match');
       return;
     }
-    setLoading(true);
-    try {
-      const { data } = await register({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
-        password: form.password,
-      });
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('userId', data.userId);
-      localStorage.setItem('firstName', data.firstName);
-      navigate('/step1');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed');
-    } finally {
-      setLoading(false);
+    if (form.password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
     }
+    setLoading(true);
+    setTimeout(() => {
+      localStorage.setItem('token', 'fake-demo-token');
+      localStorage.setItem('userId', 'demo-user-1');
+      localStorage.setItem('firstName', form.firstName);
+      navigate('/step1');
+    }, 800);
   };
 
   return (
@@ -48,53 +41,24 @@ export default function Register() {
           <div className="form-row">
             <div className="form-group">
               <label>First Name</label>
-              <input
-                value={form.firstName}
-                onChange={e => set('firstName', e.target.value)}
-                placeholder="Alex"
-                required
-              />
+              <input value={form.firstName} onChange={e => set('firstName', e.target.value)} placeholder="Neal" required />
             </div>
             <div className="form-group">
               <label>Last Name</label>
-              <input
-                value={form.lastName}
-                onChange={e => set('lastName', e.target.value)}
-                placeholder="Johnson"
-                required
-              />
+              <input value={form.lastName} onChange={e => set('lastName', e.target.value)} placeholder="Jain" required />
             </div>
           </div>
           <div className="form-group">
             <label>Email</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={e => set('email', e.target.value)}
-              placeholder="you@example.com"
-              required
-            />
+            <input type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="you@example.com" required />
           </div>
           <div className="form-group">
             <label>Password</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={e => set('password', e.target.value)}
-              placeholder="Min 6 characters"
-              minLength={6}
-              required
-            />
+            <input type="password" value={form.password} onChange={e => set('password', e.target.value)} placeholder="Min 6 characters" required />
           </div>
           <div className="form-group">
             <label>Confirm Password</label>
-            <input
-              type="password"
-              value={form.confirm}
-              onChange={e => set('confirm', e.target.value)}
-              placeholder="Repeat password"
-              required
-            />
+            <input type="password" value={form.confirm} onChange={e => set('confirm', e.target.value)} placeholder="Repeat password" required />
           </div>
           <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
             {loading ? 'Creating account...' : 'Create Account'}
