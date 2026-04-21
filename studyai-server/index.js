@@ -15,10 +15,12 @@ app.get('/api/health', (req, res) => {
 });
 
 // Routes
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/users', require('./routes/users'));
-app.use('/api/subjects', require('./routes/subjects'));
-app.use('/api/sessions', require('./routes/sessions'));
+app.use('/api/auth',       require('./routes/auth'));
+app.use('/api/users',      require('./routes/users'));
+app.use('/api/subjects',   require('./routes/subjects'));
+app.use('/api/sessions',   require('./routes/sessions'));
+app.use('/api/analysis',   require('./routes/analysis'));
+app.use('/api/studylogs',  require('./routes/studylogs'));
 
 // MongoDB connection
 mongoose.connect(process.env.MONGO_URI)

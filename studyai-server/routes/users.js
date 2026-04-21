@@ -43,4 +43,18 @@ router.put('/schedule', auth, async (req, res) => {
   }
 });
 
+// Reset user — delete all subjects and sessions so they can redo setup
+router.delete('/reset', auth, async (req, res) => {
+  try {
+    const Subject = require('../models/Subject');
+    const Session = require('../models/Session');
+    await Subject.deleteMany({ userId: req.userId });
+    await Session.deleteMany({ userId: req.userId });
+    await require('../models/User').findByIdAndUpdate(req.userId, { profileComplete: false });
+    res.json({ message: 'Reset complete' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

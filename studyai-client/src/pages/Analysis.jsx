@@ -1,154 +1,175 @@
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
-import { FAKE_USER, FAKE_AI_ANALYSIS } from '../fakeData';
-
-const TREND_COLORS = { up: '#10b981', down: '#dc2626', flat: '#d97706' };
-const TREND_LABELS = { up: 'Improving', down: 'Needs Attention', flat: 'Stable' };
+import { getMe, getSubjects, getSessions, getGroqAnalysis, getAnalysisHistory } from '../api';
 
 export default function Analysis() {
-  const a = FAKE_AI_ANALYSIS;
+  const navigate = useNavigate();
+  const [user, setUser]         = useState(null);
+  const [subjects, setSubjects] = useState([]);
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [analysis, setAnalysis] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError]   = useState('');
+  const [history, setHistory]   = useState([]);
+
+  useEffect(() => {
+    Promise.all([getMe(), getSubjects(), getSessions(), getAnalysisHistory()])
+      .then(([uRes, subRes, sesRes, histRes]) => {
+        setUser(uRes.data);
+        setSubjects(subRes.data);
+        setSessions(sesRes.data);
+        setHistory(histRes.data);
+      })
+      .catch(err => { if (err.response?.status === 401) navigate('/login'); })
+      .finally(() => setLoading(false));
+  }, [navigate]);
+
+  const handleAnalyse = async () => {
+    setAiLoading(true);
+    setAiError('');
+    setAnalysis('');
+    try {
+      const { data } = await getGroqAnalysis();
+      setAnalysis(data.analysis || '');
+      // Refresh history
+      const h = await getAnalysisHistory();
+      setHistory(h.data);
+    } catch (err) {
+      setAiError(err.response?.data?.error || 'Failed to get AI analysis');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  if (loading) return <><Header /><div style={{ textAlign: 'center', padding: 80, color: '#666' }}>Loading...</div></>;
+  if (!user) return null;
+
+  const done         = sessions.filter(s => s.status === 'done').length;
+  const total        = sessions.length;
+  const overallScore = total ? Math.round((done / total) * 100) : 0;
+  const daysLeft     = user.targetDate
+    ? Math.max(0, Math.ceil((new Date(user.targetDate) - new Date()) / 86400000))
+    : null;
 
   return (
     <>
       <Header />
 
       <div className="dash-header">
-        <p>AI Analysis Report</p>
-        <h1>{FAKE_USER.firstName} {FAKE_USER.lastName}</h1>
-        <span>Generated for: {FAKE_USER.goal} &nbsp;·&nbsp; Target: {new Date(FAKE_USER.targetDate).toLocaleDateString()}</span>
+        <p>AI Analysis</p>
+        <h1>{user.firstName} {user.lastName}</h1>
+        <span>
+          {user.goal || '—'} &nbsp;·&nbsp;
+          {done}/{total} sessions done &nbsp;·&nbsp;
+          {daysLeft !== null ? `${daysLeft} days left` : 'No target date'}
+        </span>
       </div>
 
+      {/* Quick stats */}
       <section className="section alt">
         <div className="stat-grid">
           <div className="stat-card">
-            <div className="stat-value" style={{ color: '#4f46e5' }}>{a.overallScore}%</div>
-            <div className="stat-label">Overall Study Score</div>
+            <div className="stat-value" style={{ color: '#4f46e5' }}>{overallScore}%</div>
+            <div className="stat-label">Overall Progress</div>
           </div>
           <div className="stat-card">
-            <div className="stat-value" style={{ color: '#10b981' }}>{a.studyStreak}</div>
-            <div className="stat-label">Day Streak</div>
+            <div className="stat-value" style={{ color: '#10b981' }}>{done}</div>
+            <div className="stat-label">Sessions Done</div>
           </div>
           <div className="stat-card">
-            <div className="stat-value" style={{ color: '#f59e0b' }}>{a.totalHoursStudied}h</div>
-            <div className="stat-label">Total Hours Studied</div>
+            <div className="stat-value" style={{ color: '#f59e0b' }}>{total - done}</div>
+            <div className="stat-label">Sessions Remaining</div>
           </div>
           <div className="stat-card">
-            <div className="stat-value" style={{ color: '#a855f7' }}>{a.estimatedReadiness}%</div>
-            <div className="stat-label">Exam Readiness</div>
+            <div className="stat-value" style={{ color: '#a855f7' }}>{subjects.length}</div>
+            <div className="stat-label">Subjects</div>
           </div>
         </div>
       </section>
 
+      {/* Generate button + result */}
       <section className="section">
-        <div className="two-col">
+        <h2>AI Study Analysis</h2>
+        <p className="section-sub">Powered by Groq AI — reads your live data from MongoDB.</p>
 
-          <div className="panel">
-            <h3>Subject Performance</h3>
-            {a.subjectInsights.map(s => (
-              <div key={s.subject} style={{ marginBottom: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{s.subject}</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: TREND_COLORS[s.trend], background: s.trend === 'up' ? '#d1fae5' : s.trend === 'down' ? '#fee2e2' : '#fef3c7', padding: '2px 8px', borderRadius: 20 }}>
-                      {TREND_LABELS[s.trend]}
+        <div style={{ textAlign: 'center', margin: '28px 0' }}>
+          <button
+            onClick={handleAnalyse}
+            disabled={aiLoading}
+            style={{
+              background: aiLoading ? '#a5b4fc' : '#4f46e5',
+              color: '#fff', border: 'none', borderRadius: 10,
+              padding: '16px 40px', fontSize: '1rem', fontWeight: 700,
+              cursor: aiLoading ? 'not-allowed' : 'pointer',
+              display: 'inline-flex', alignItems: 'center', gap: 10,
+              fontFamily: 'inherit',
+            }}
+          >
+            {aiLoading && (
+              <span style={{ width: 18, height: 18, border: '2px solid #fff', borderTopColor: 'transparent', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.7s linear infinite' }} />
+            )}
+            {aiLoading ? 'Analysing...' : analysis ? 'Re-analyse' : 'Generate AI Analysis'}
+          </button>
+        </div>
+
+        {aiError && <div className="alert alert-error">{aiError}</div>}
+
+        {analysis && (
+          <div style={{ background: '#fff', border: '1px solid #c7d2fe', borderLeft: '4px solid #4f46e5', borderRadius: 10, padding: '24px 28px', fontSize: '1rem', lineHeight: 1.8, color: '#1a1a2e', maxWidth: 720, margin: '0 auto 32px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <span style={{ fontWeight: 700, color: '#4f46e5', fontSize: '0.82rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Latest Analysis</span>
+            </div>
+            <p style={{ margin: 0 }}>{analysis}</p>
+          </div>
+        )}
+
+        {!analysis && !aiLoading && !aiError && (
+          <div style={{ background: '#f9fafb', border: '1px dashed #c7d2fe', borderRadius: 10, padding: '36px 24px', textAlign: 'center', color: '#9ca3af', maxWidth: 500, margin: '0 auto' }}>
+            <p style={{ fontWeight: 600, color: '#4f46e5', marginBottom: 4 }}>Ready to analyse</p>
+            <p style={{ fontSize: '0.88rem' }}>Click the button above to get personalised AI feedback.</p>
+          </div>
+        )}
+      </section>
+
+      {/* History */}
+      {history.length > 0 && (
+        <section className="section alt">
+          <h2>Previous Analyses</h2>
+          <p className="section-sub">Your last {history.length} AI-generated analyses.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {history.map((h, i) => (
+              <div key={h._id} style={{ background: '#fff', border: '1px solid #e2e6f0', borderRadius: 10, padding: '18px 22px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ background: '#eef2ff', color: '#4f46e5', fontWeight: 800, fontSize: '0.78rem', padding: '3px 10px', borderRadius: 20 }}>
+                      #{history.length - i}
                     </span>
-                    <span style={{ fontWeight: 700, color: '#4f46e5' }}>{s.score}%</span>
+                    <span style={{ fontSize: '0.82rem', color: '#666' }}>
+                      {new Date(h.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </span>
                   </div>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: h.overallPct >= 70 ? '#10b981' : h.overallPct >= 40 ? '#d97706' : '#dc2626' }}>
+                    {h.overallPct}% — {h.done}/{h.total} done
+                  </span>
                 </div>
-                <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: `${s.score}%`, background: s.score >= 70 ? '#10b981' : s.score >= 50 ? '#f59e0b' : '#dc2626' }} />
-                </div>
-                <p style={{ fontSize: '0.78rem', color: '#666', marginTop: 5 }}>{s.tip}</p>
+                <p style={{ fontSize: '0.9rem', color: '#444', lineHeight: 1.7, margin: 0 }}>{h.text}</p>
               </div>
             ))}
           </div>
-
-          <div>
-            <div className="panel" style={{ marginBottom: 20 }}>
-              <h3>Strengths</h3>
-              {a.strengths.map(s => (
-                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: '0.88rem' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', flexShrink: 0 }} />
-                  <span style={{ fontWeight: 600 }}>{s}</span>
-                  <span style={{ marginLeft: 'auto', fontSize: '0.78rem', color: '#10b981', fontWeight: 700 }}>Strong</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="panel">
-              <h3>Needs Attention</h3>
-              {a.needsAttention.map(s => (
-                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: '0.88rem' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0 }} />
-                  <span style={{ fontWeight: 600 }}>{s}</span>
-                  <span style={{ marginLeft: 'auto', fontSize: '0.78rem', color: '#dc2626', fontWeight: 700 }}>Review</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <section className="section alt">
-        <h2>Weekly Study Hours</h2>
-        <p className="section-sub">Hours studied per week over the past month.</p>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, height: 140, padding: '0 8px' }}>
-          {a.weeklyTrend.map(w => (
-            <div key={w.week} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4f46e5' }}>{w.hours}h</span>
-              <div style={{ width: '100%', background: '#4f46e5', borderRadius: '4px 4px 0 0', height: `${(w.hours / 16) * 100}px`, transition: 'height 0.4s ease' }} />
-              <span style={{ fontSize: '0.72rem', color: '#888', textAlign: 'center' }}>{w.week}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="section">
-        <h2>AI Recommendations</h2>
-        <p className="section-sub">Personalized suggestions based on your study patterns.</p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {a.recommendations.map((rec, i) => (
-            <div key={i} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', background: '#fff', border: '1px solid #e2e6f0', borderRadius: 10, padding: '14px 18px' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#eef2ff', color: '#4f46e5', fontWeight: 800, fontSize: '0.82rem', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                {i + 1}
-              </div>
-              <p style={{ fontSize: '0.9rem', color: '#333', lineHeight: 1.6 }}>{rec}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="section alt">
-        <h2>Study Profile Summary</h2>
-        <p className="section-sub">Your configured study preferences.</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
-          {[
-            ['Goal',           FAKE_USER.goal],
-            ['Level',          FAKE_USER.level],
-            ['Hours Per Day',  FAKE_USER.hoursPerDay],
-            ['Study Time',     FAKE_USER.studyTime],
-            ['Study Days',     FAKE_USER.studyDays.join(', ')],
-            ['Session Length', FAKE_USER.sessionLen],
-            ['Learning Style', FAKE_USER.learningStyle],
-            ['Target Date',    new Date(FAKE_USER.targetDate).toLocaleDateString()],
-          ].map(([label, value]) => (
-            <div key={label} style={{ background: '#fff', border: '1px solid #e2e6f0', borderRadius: 10, padding: '16px 18px' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 6 }}>{label}</div>
-              <div style={{ fontSize: '0.92rem', fontWeight: 600, color: '#1a1a2e' }}>{value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+        </section>
+      )}
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           <Link to="/dashboard" className="btn btn-secondary">Back to Dashboard</Link>
-          <Link to="/schedule" className="btn btn-primary">View Full Schedule</Link>
+          <Link to="/schedule" className="btn btn-primary">View Schedule</Link>
         </div>
       </section>
 
       <footer><p>2026 StudyAI</p></footer>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </>
   );
 }

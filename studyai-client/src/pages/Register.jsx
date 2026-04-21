@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { register } from '../api';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -21,12 +22,16 @@ export default function Register() {
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      localStorage.setItem('token', 'fake-demo-token');
-      localStorage.setItem('userId', 'demo-user-1');
-      localStorage.setItem('firstName', form.firstName);
+    try {
+      const { data } = await register({ firstName: form.firstName, lastName: form.lastName, email: form.email, password: form.password });
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('userId', data.userId);
+      localStorage.setItem('firstName', data.firstName);
       navigate('/step1');
-    }, 800);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Registration failed');
+      setLoading(false);
+    }
   };
 
   return (

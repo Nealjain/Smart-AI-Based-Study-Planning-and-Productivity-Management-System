@@ -12,32 +12,36 @@ router.post('/generate', auth, async (req, res) => {
     const subjects = await Subject.find({ userId });
     if (!subjects.length) return res.status(400).json({ error: 'No subjects found' });
 
+    // Clear old sessions for this user
     await Session.deleteMany({ userId });
 
-    const days = studyDays && studyDays.length ? studyDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const days  = studyDays && studyDays.length ? studyDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
     const times = ['8:00 AM', '9:10 AM', '2:00 PM', '4:00 PM'];
     const sessions = [];
-    let dayIdx = 0;
-    let timeIdx = 0;
+    let slotIdx = 0; // global slot counter across all subjects
 
     subjects.forEach(subject => {
+      // Number of sessions based on priority
       const count = subject.priority === 'High' ? 4 : subject.priority === 'Medium' ? 3 : 2;
-      const topicList = subject.topics ? subject.topics.split(',').map(t => t.trim()) : [subject.name];
+
+      // Parse topics — fallback to subject name if none provided
+      const topicList = subject.topics
+        ? subject.topics.split(',').map(t => t.trim()).filter(Boolean)
+        : [subject.name];
 
       for (let i = 0; i < count; i++) {
         sessions.push({
           userId,
-          subjectId: subject._id,
+          subjectId:   subject._id,
           subjectName: subject.name,
-          day: days[dayIdx % days.length],
-          startTime: times[timeIdx % times.length],
-          duration: '1 hr',
-          topic: topicList[i % topicList.length],
-          priority: subject.priority,
-          status: 'pending',
+          day:         days[slotIdx % days.length],
+          startTime:   times[slotIdx % times.length],
+          duration:    '1 hr',
+          topic:       topicList[i % topicList.length],  // cycle through topics
+          priority:    subject.priority,
+          status:      'pending',
         });
-        dayIdx++;
-        timeIdx++;
+        slotIdx++;
       }
     });
 
@@ -58,7 +62,7 @@ router.get('/', auth, async (req, res) => {
   }
 });
 
-// Toggle session status
+// Toggle session done/pending
 router.put('/:id/toggle', auth, async (req, res) => {
   try {
     const session = await Session.findOne({ _id: req.params.id, userId: req.userId });

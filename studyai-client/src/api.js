@@ -28,3 +28,16 @@ export const deleteSubject = (id)   => api.delete(`/subjects/${id}`);
 export const generateSessions = (data) => api.post('/sessions/generate', data);
 export const getSessions       = ()     => api.get('/sessions');
 export const toggleSession     = (id)   => api.put(`/sessions/${id}/toggle`);
+
+// Groq AI Analysis
+export const getGroqAnalysis        = ()  => api.post('/analysis/groq');
+export const getAnalysisHistory     = ()  => api.get('/analysis/history');
+export const getScheduleSuggestion  = ()  => api.post('/analysis/schedule-suggestion');
+
+// Study Logs — what you actually studied
+export const getStudyLogs    = ()     => api.get('/studylogs');
+export const addStudyLog     = (data) => api.post('/studylogs', data);
+export const deleteStudyLog  = (id)   => api.delete(`/studylogs/${id}`);
+
+// Reset user data
+export const resetUserData = () => api.delete('/users/reset');

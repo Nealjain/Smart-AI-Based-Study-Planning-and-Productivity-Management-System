@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Header from '../components/Header';
 import StepsIndicator from '../components/StepsIndicator';
+import { updateSchedule, generateSessions } from '../api';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIMES = ['Morning', 'Afternoon', 'Evening', 'Night'];
@@ -22,11 +23,18 @@ export default function Step3() {
   const toggleDay = (d) =>
     setStudyDays(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d]);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (studyDays.length === 0) { setError('Select at least one study day'); return; }
+    setError('');
     setLoading(true);
-    localStorage.setItem('step3', JSON.stringify({ studyTime, studyDays, sessionLen, breakLen, learningStyle }));
-    setTimeout(() => navigate('/dashboard'), 1000);
+    try {
+      await updateSchedule({ studyTime, studyDays, sessionLen, breakLen, learningStyle });
+      await generateSessions({ studyDays });
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to generate schedule');
+      setLoading(false);
+    }
   };
 
   return (

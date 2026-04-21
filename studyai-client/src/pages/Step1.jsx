@@ -2,21 +2,30 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/Header';
 import StepsIndicator from '../components/StepsIndicator';
+import { updateProfile } from '../api';
 
 export default function Step1() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     goal: '', level: '', hoursPerDay: '', startDate: '', targetDate: '', notes: '',
   });
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     setLoading(true);
-    localStorage.setItem('step1', JSON.stringify(form));
-    setTimeout(() => navigate('/step2'), 600);
+    try {
+      await updateProfile(form);
+      localStorage.setItem('step1', JSON.stringify(form));
+      navigate('/step2');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Failed to save profile');
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,6 +79,7 @@ export default function Step1() {
               <label>Additional Notes (optional)</label>
               <textarea value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="e.g. I struggle with math, prefer morning sessions" />
             </div>
+            {error && <div className="alert alert-error">{error}</div>}
             <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
               {loading ? 'Saving...' : 'Continue to Step 2'}
             </button>

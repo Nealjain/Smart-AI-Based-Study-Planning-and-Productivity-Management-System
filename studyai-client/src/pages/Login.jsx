@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { login } from '../api';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -13,18 +14,16 @@ export default function Login() {
     e.preventDefault();
     setError('');
     setLoading(true);
-
-    setTimeout(() => {
-      if (form.email === 'neal@example.com' && form.password === 'password123') {
-        localStorage.setItem('token', 'fake-demo-token');
-        localStorage.setItem('userId', 'demo-user-1');
-        localStorage.setItem('firstName', 'Neal');
-        navigate('/dashboard');
-      } else {
-        setError('Invalid email or password. Use neal@example.com / password123');
-        setLoading(false);
-      }
-    }, 800);
+    try {
+      const { data } = await login(form);
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('userId', data.userId);
+      localStorage.setItem('firstName', data.firstName);
+      navigate(data.profileComplete ? '/dashboard' : '/step1');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Login failed');
+      setLoading(false);
+    }
   };
 
   return (
@@ -32,10 +31,6 @@ export default function Login() {
       <div className="auth-box">
         <h1>Welcome back</h1>
         <p className="auth-sub">Sign in to your StudyAI account</p>
-
-        <div style={{ background: '#f0f4ff', border: '1px solid #c7d2fe', borderRadius: 8, padding: '10px 14px', marginBottom: 18, fontSize: '0.82rem', color: '#4f46e5' }}>
-          Demo credentials — Email: neal@example.com &nbsp;|&nbsp; Password: password123
-        </div>
 
         {error && <div className="alert alert-error">{error}</div>}
 
